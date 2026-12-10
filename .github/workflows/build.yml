@@ -1,4 +1,4 @@
-name: Build Offline APK
+name: Build Offline Pro APK
 
 on:
   push:
@@ -12,27 +12,35 @@ jobs:
       - name: Depoyu Cek
         uses: actions/checkout@v4
 
-      - name: Java Kurulumu
+      - name: Java ve Flutter Kurulumu
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      - name: Flutter Kurulumu
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
 
-      - name: Eksik Android Dosyalarini Tamamla
+      - name: Android Altyapisi, Izinler ve Ikon Olustur
         run: |
           flutter create --org com.example --project-name batarya_sicaklik --platforms android .
-          sed -i '/android.permission.INTERNET/d' android/app/src/main/AndroidManifest.xml
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i '/android.permission.INTERNET/d' $MANIFEST
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' $MANIFEST
+          
+          mkdir -p android/app/src/main/res/drawable
+          cat << 'EOF' > android/app/src/main/res/drawable/ic_launcher_foreground.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#00E676" android:pathData="M58,22L36,58h16l-4,28l22,-36H54L58,22z"/>
+          </vector>
+          EOF
 
       - name: Release APK Derle
         run: flutter build apk --release
 
-      - name: APK Dosyasini Yukle
+      - name: APK Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: batarya-sicaklik-offline-apk
+          name: donanim-pro-offline-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          
