@@ -8,9 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.*
 import android.location.LocationManager
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
+import android.media.*
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
@@ -30,18 +28,19 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     private var accelX = 0f
     private var accelY = 0f
     private var hasBarometer = false
-    private var lightActive = false
-    private var baroActive = false
-    private var accelActive = false
 
     private var windowManager: WindowManager? = null
     private var overlayView: TextView? = null
+    private var colorFilterView: View? = null
     private var overlayHandler: Handler? = null
     private var showTemp = true
     private var showWatt = true
     private var showFps = true
+    private var showEta = true
+    private var batCapMah = 5000.0
     private var lastFrameTime = 0L
     private var currentFps = 60
+    private var tonePlaying = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -58,10 +57,25 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                 "setAccel" -> { toggleSensor(Sensor.TYPE_ACCELEROMETER, call.argument<Boolean>("enable") ?: false); result.success(true) }
                 "getLevel" -> result.success(mapOf("x" to accelX.toDouble(), "y" to accelY.toDouble()))
                 "getDecibel" -> result.success(getDecibel())
+                "playCleanTone" -> {
+                    val hz = call.argument<Double>("hz") ?: 165.0
+                    val start = call.argument<Boolean>("start") ?: false
+                    if (start) startTone(hz) else tonePlaying = false
+                    result.success(true)
+                }
+                "setColorFilter" -> {
+                    val r = call.argument<Int>("r") ?: 0
+                    val g = call.argument<Int>("g") ?: 0
+                    val b = call.argument<Int>("b") ?: 0
+                    val a = call.argument<Int>("a") ?: 0
+                    result.success(applyScreenColorFilter(a, r, g, b))
+                }
                 "startOverlay" -> {
                     showTemp = call.argument<Boolean>("temp") ?: true
                     showWatt = call.argument<Boolean>("watt") ?: true
                     showFps = call.argument<Boolean>("fps") ?: true
+                    showEta = call.argument<Boolean>("eta") ?: true
+                    batCapMah = call.argument<Double>("cap") ?: 5000.0
                     result.success(startFloatingOverlay())
                 }
                 "stopOverlay" -> { stopFloatingOverlay(); result.success(true) }
@@ -73,32 +87,75 @@ class MainActivity: FlutterActivity(), SensorEventListener {
             }
         }
     }
-        private fun startFloatingOverlay(): Boolean {
+        private fun applyScreenColorFilter(a: Int, r: Int, g: Int, b: Int): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-            startActivity(intent)
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return false
+        }
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        colorFilterView?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        colorFilterView = null
+        if (a <= 0) return true
+
+        val v = View(this).apply { setBackgroundColor(Color.argb(a, r, g, b)) }
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        wm.addView(v, params)
+        colorFilterView = v
+        return true
+    }
+
+    private fun startTone(hz: Double) {
+        if (tonePlaying) return
+        tonePlaying = true
+        Thread {
+            val sampleRate = 44100
+            val numSamples = sampleRate
+            val sample = DoubleArray(numSamples)
+            val generatedSnd = ByteArray(2 * numSamples)
+            for (i in 0 until numSamples) sample[i] = sin(2.0 * PI * i / (sampleRate / hz))
+            var idx = 0
+            for (dVal in sample) {
+                val valShort = (dVal * 32767).toInt().toShort()
+                generatedSnd[idx++] = (valShort.toInt() and 0x00ff).toByte()
+                generatedSnd[idx++] = ((valShort.toInt() and 0xff00) ushr 8).toByte()
+            }
+            val track = AudioTrack(AudioManager.STREAM_MUSIC, sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, generatedSnd.size, AudioTrack.MODE_STREAM)
+            track.play()
+            while (tonePlaying) { track.write(generatedSnd, 0, generatedSnd.size) }
+            track.stop()
+            track.release()
+        }.start()
+    }
+
+    private fun startFloatingOverlay(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             return false
         }
         stopFloatingOverlay()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val tv = TextView(this).apply {
             setTextColor(Color.GREEN)
-            textSize = 13f
-            setPadding(24, 14, 24, 14)
+            textSize = 12.5f
+            setPadding(22, 12, 22, 12)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#AA0D131A"))
-                cornerRadius = 24f
+                cornerRadius = 22f
                 setStroke(2, Color.parseColor("#6600E676"))
             }
         }
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 120 }
 
         tv.setOnTouchListener(object : View.OnTouchListener {
@@ -123,6 +180,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                 val b = getBatteryData()
                 val temp = b["temp"] as Double
                 val volt = (b["voltage"] as Int) / 1000.0
+                val level = b["level"] as Int
                 val ma = abs(b["currentMa"] as Double)
                 val isChg = b["isCharging"] as Boolean
                 val watt = if (isChg) (volt * ma) / 1000.0 else 0.0
@@ -130,9 +188,16 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                 val parts = mutableListOf<String>()
                 if (showTemp) parts.add("🌡 ${String.format("%.1f", temp)}°C")
                 if (showWatt) parts.add(if (isChg) "⚡ ${String.format("%.1f", watt)}W" else "🔋 Boşta")
+                if (showEta) {
+                    if (isChg && ma > 50 && level < 100) {
+                        val remMah = batCapMah * ((100 - level) / 100.0)
+                        val mins = ((remMah / ma) * 60).toInt()
+                        parts.add("⏳ ${mins}dk")
+                    } else if (level >= 100) parts.add("✅ Dolu")
+                }
                 if (showFps) parts.add("🎮 $currentFps FPS")
 
-                overlayView?.text = if (parts.isEmpty()) "Panel Aktif" else parts.joinToString("  |  ")
+                overlayView?.text = if (parts.isEmpty()) "Panel Aktif" else parts.joinToString(" | ")
                 overlayHandler?.postDelayed(this, 1000)
             }
         }
@@ -161,7 +226,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     }
         private fun toggleSensor(type: Int, enable: Boolean) {
         val s = sensorManager.getDefaultSensor(type) ?: return
-        if (enable) sensorManager.registerListener(this, s, SensorManager.SENSOR_DELAY_UI)
+        if (enable) sensorManager.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
         else sensorManager.unregisterListener(this, s)
     }
 
