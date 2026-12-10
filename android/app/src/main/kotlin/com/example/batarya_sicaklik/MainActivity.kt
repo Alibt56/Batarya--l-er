@@ -22,23 +22,31 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     private var currentLux: Float = 0f
     private var currentPressure: Float = 0f
     private var hasBarometer: Boolean = false
+    private var lightActive = false
+    private var baroActive = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-
-        sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
-        }
-        sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
-            hasBarometer = true
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
-        }
+        hasBarometer = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) != null
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
-                "getAllData" -> result.success(collectSensorData())
-                "requestPermissions" -> {
+                "getBattery" -> result.success(getBatteryData())
+                "setLight" -> {
+                    val enable = call.argument<Boolean>("enable") ?: false
+                    toggleLight(enable)
+                    result.success(currentLux.toDouble())
+                }
+                "getLight" -> result.success(currentLux.toDouble())
+                "setBaro" -> {
+                    val enable = call.argument<Boolean>("enable") ?: false
+                    toggleBaro(enable)
+                    result.success(true)
+                }
+                "getAltitude" -> result.success(mapOf("alt" to getAltitude(), "baro" to hasBarometer))
+                "getDecibel" -> result.success(getDecibel())
+                "requestPerms" -> {
                     ActivityCompat.requestPermissions(this, arrayOf(
                         Manifest.permission.RECORD_AUDIO,
                         Manifest.permission.ACCESS_FINE_LOCATION
@@ -49,33 +57,39 @@ class MainActivity: FlutterActivity(), SensorEventListener {
             }
         }
     }
-        private fun collectSensorData(): Map<String, Any> {
+        private fun toggleLight(enable: Boolean) {
+        val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) ?: return
+        if (enable && !lightActive) {
+            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+            lightActive = true
+        } else if (!enable && lightActive) {
+            sensorManager.unregisterListener(this, sensor)
+            lightActive = false
+        }
+    }
+
+    private fun toggleBaro(enable: Boolean) {
+        val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) ?: return
+        if (enable && !baroActive) {
+            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+            baroActive = true
+        } else if (!enable && baroActive) {
+            sensorManager.unregisterListener(this, sensor)
+            baroActive = false
+        }
+    }
+
+    private fun getBatteryData(): Map<String, Any> {
         val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val temp = (intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
         val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0
         val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-
         val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        var currentUa = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        // Bazı cihazlarda mikroamper yerine miliamper döner, normalize et
-        val currentMa = if (kotlin.math.abs(currentUa) > 20000) currentUa / 1000.0 else currentUa.toDouble()
-
-        val altitude = getAltitude()
-        val decibel = getDecibel()
-
-        return mapOf(
-            "temp" to temp,
-            "voltage" to voltage,
-            "level" to level,
-            "isCharging" to isCharging,
-            "currentMa" to currentMa,
-            "lux" to currentLux.toDouble(),
-            "altitude" to altitude,
-            "hasBarometer" to hasBarometer,
-            "decibel" to decibel
-        )
+        val uA = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val mA = if (kotlin.math.abs(uA) > 20000) uA / 1000.0 else uA.toDouble()
+        return mapOf("temp" to temp, "voltage" to voltage, "level" to level, "isCharging" to isCharging, "currentMa" to mA)
     }
 
     private fun getAltitude(): Double {
@@ -91,7 +105,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     }
 
     private fun getDecibel(): Double {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return 0.0
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return -1.0
         return try {
             val minBuf = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf)
