@@ -1,9 +1,12 @@
-name: Build Offline Pro v3
+name: Build Offline Pro v4
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -18,12 +21,12 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Android Altyapisi, Izinler ve Tam Ikon Kurulumu
+      - name: Android Altyapisi, Izinler ve Ikon
         run: |
           flutter create --org com.example --project-name batarya_sicaklik --platforms android .
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i '/android.permission.INTERNET/d' $MANIFEST
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' $MANIFEST
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>' $MANIFEST
           
           rm -rf android/app/src/main/res/mipmap-*
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/drawable
@@ -47,13 +50,48 @@ jobs:
           </adaptive-icon>
           EOF
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-
       - name: Release APK Derle
-        run: flutter build apk --release
+        id: build_apk
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee build_error.log
+
+      - name: AI Otomatik Hata Duzeltici
+        if: steps.build_apk.outcome == 'failure' && !contains(github.event.head_commit.message, '[skip-ai]')
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 -c '
+          import os, json, urllib.request, re
+          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+          if not api_key: exit(1)
+          log = open("build_error.log").read()[-4000:]
+          code = open("lib/main.dart").read()
+          prompt = "Asagidaki Flutter derleme hatasini duzelt ve sadece tam Dart kodunu ```dart ... ``` icinde ver:\nHATA:\n" + log + "\nKOD:\n" + code
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          data = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+          req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req) as resp:
+              res = json.loads(resp.read().decode("utf-8"))
+              text = res["candidates"][0]["content"]["parts"][0]["text"]
+              m = re.search(r"```dart\s*(.*?)\s*```", text, re.DOTALL)
+              open("lib/main.dart", "w").write(m.group(1) if m else text)
+          '
+          git config user.name "AI Auto-Fixer"
+          git config user.email "bot@users.noreply.github.com"
+          git add lib/main.dart
+          git commit -m "fix: Derleme hatasi AI tarafindan duzeltildi [skip-ai]"
+          git push
+
+      - name: Derleme Basarisiz
+        if: steps.build_apk.outcome == 'failure'
+        run: exit 1
 
       - name: APK Yukle
+        if: steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: donanim-pro-v3-offline-apk
+          name: donanim-pro-v4-offline-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           
