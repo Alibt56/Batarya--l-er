@@ -1,0 +1,40 @@
+name: Build Offline APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu Cek
+        uses: actions/checkout@v4
+
+      - name: Java Kurulumu
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter Kurulumu
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Eksik Android Dosyalarini Tamamla
+        run: |
+          flutter create --org com.example --project-name batarya_sicaklik --platforms android .
+          # Internet iznini tamamen kaldir
+          sed -i '/android.permission.INTERNET/d' android/app/src/main/AndroidManifest.xml
+
+      - name: Release APK Derle
+        run: flutter build apk --release
+
+      - name: APK Dosyasini Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: batarya-sicaklik-offline-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          
