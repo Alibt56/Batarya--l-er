@@ -17,36 +17,37 @@ class DonanimProApp extends StatelessWidget {
   }
 }
 
-class GelismisGrafik extends CustomPainter {
+class AkiciGrafik extends CustomPainter {
   final List veriler;
   final Color renk;
   final double maxDeger;
   final double esikDeger;
-  GelismisGrafik(this.veriler, this.renk, this.maxDeger, this.esikDeger);
+  AkiciGrafik(this.veriler, this.renk, this.maxDeger, this.esikDeger);
 
   @override
   void paint(Canvas canvas, Size size) {
     final bg = Paint()..color = const Color(0xFF161D29);
     canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14)), bg);
 
-    // Referans izgarasi ve esik cizgisi
-    final gridPaint = Paint()..color = Colors.white12..strokeWidth = 1;
-    canvas.drawLine(Offset(0, size.height * 0.25), Offset(size.width, size.height * 0.25), gridPaint);
-    canvas.drawLine(Offset(0, size.height * 0.75), Offset(size.width, size.height * 0.75), gridPaint);
-
     final esikY = size.height - ((esikDeger / maxDeger).clamp(0.0, 1.0) * (size.height - 20)) - 10;
-    final esikPaint = Paint()..color = Colors.redAccent.withOpacity(0.5)..strokeWidth = 1.5;
-    canvas.drawLine(Offset(0, esikY), Offset(size.width, esikY), esikPaint);
+    canvas.drawLine(Offset(0, esikY), Offset(size.width, esikY), Paint()..color = Colors.redAccent.withOpacity(0.45)..strokeWidth = 1.5);
 
     if (veriler.length < 2) return;
-    final linePaint = Paint()..color = renk..strokeWidth = 3..style = PaintingStyle.stroke;
+    final linePaint = Paint()..color = renk..strokeWidth = 3..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
     final path = Path();
     final stepX = size.width / (veriler.length - 1);
+
     for (int i = 0; i < veriler.length; i++) {
       final val = (veriler[i] as num).toDouble();
-      final oran = (val / maxDeger).clamp(0.0, 1.0);
-      final y = size.height - (oran * (size.height - 20)) - 10;
-      if (i == 0) path.moveTo(0, y); else path.lineTo(i * stepX, y);
+      final y = size.height - ((val / maxDeger).clamp(0.0, 1.0) * (size.height - 20)) - 10;
+      if (i == 0) {
+        path.moveTo(0, y);
+      } else {
+        final prevVal = (veriler[i - 1] as num).toDouble();
+        final prevY = size.height - ((prevVal / maxDeger).clamp(0.0, 1.0) * (size.height - 20)) - 10;
+        final midX = (i - 0.5) * stepX;
+        path.quadraticBezierTo((i - 1) * stepX, prevY, midX, (prevY + y) / 2);
+      }
     }
     canvas.drawPath(path, linePaint);
   }
@@ -75,7 +76,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
   int? _basYuzde;
   DateTime? _sonZaman;
 
-  bool _ovTemp = true, _ovWatt = true, _ovFps = true, _ovAktif = false;
+  bool _ovTemp = true, _ovWatt = true, _ovFps = true, _ovEta = true, _ovAktif = false;
 
   @override
   void initState() {
@@ -125,10 +126,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
   }
 
   @override
-  void dispose() {
-    _batTimer?.cancel();
-    super.dispose();
-  }
+  void dispose() { _batTimer?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -136,18 +134,21 @@ class _AnaSayfaState extends State<AnaSayfa> {
       appBar: AppBar(title: const Text('Donanım & Batarya Pro', style: TextStyle(fontSize: 16)), backgroundColor: const Color(0xFF121822)),
       body: IndexedStack(
         index: _sekme,
-        children: [_sicaklikEkrani(), _sarjEkrani(), const SensorMenuEkrani(), const ElektrikHesapEkrani()],
+        children: [_sicaklikEkrani(), _sarjEkrani(), const SensorMenuEkrani(), const DonanimTestMenusu(), const ElektrikHesapEkrani()],
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _sekme,
         type: BottomNavigationBarType.fixed,
         backgroundColor: const Color(0xFF121822),
         selectedItemColor: Colors.greenAccent,
+        selectedFontSize: 11,
+        unselectedFontSize: 10,
         onTap: (i) => setState(() => _sekme = i),
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.thermostat), label: 'Sıcaklık'),
           BottomNavigationBarItem(icon: Icon(Icons.bolt), label: 'Şarj'),
           BottomNavigationBarItem(icon: Icon(Icons.sensors), label: 'Sensörler'),
+          BottomNavigationBarItem(icon: Icon(Icons.build_circle), label: 'Test & Renk'),
           BottomNavigationBarItem(icon: Icon(Icons.calculate), label: 'W/V/A/Ω'),
         ],
       ),
@@ -163,13 +164,9 @@ class _AnaSayfaState extends State<AnaSayfa> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('${_sicaklik.toStringAsFixed(1)}°C', style: TextStyle(fontSize: 76, fontWeight: FontWeight.bold, color: renk, letterSpacing: -1)),
-                const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: () => _batOku(kaydet: true),
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Şimdi Ölç ve Kaydet'),
-                ),
+                Text('${_sicaklik.toStringAsFixed(1)}°C', style: TextStyle(fontSize: 80, fontWeight: FontWeight.bold, color: renk, letterSpacing: -1.5)),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(onPressed: () => _batOku(kaydet: true), icon: const Icon(Icons.refresh, size: 18), label: const Text('Şimdi Ölç ve Kaydet')),
               ],
             ),
           ),
@@ -180,11 +177,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Kayıtlar (${_kayitlar.length}/514)', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              TextButton.icon(
-                onPressed: () => setState(() => _kayitlar.clear()),
-                icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
-                label: const Text('Temizle', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
-              ),
+              TextButton.icon(onPressed: () => setState(() => _kayitlar.clear()), icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent), label: const Text('Temizle', style: TextStyle(color: Colors.redAccent, fontSize: 12))),
             ],
           ),
         ),
@@ -194,12 +187,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
             itemCount: _kayitlar.length,
             itemBuilder: (_, i) {
               final k = _kayitlar[i];
-              return ListTile(
-                dense: true,
-                visualDensity: const VisualDensity(vertical: -4),
-                title: Text(k['z'], style: const TextStyle(fontSize: 13)),
-                trailing: Text('${k['t'].toStringAsFixed(1)} °C', style: TextStyle(color: _sicaklikRenk(k['t']), fontWeight: FontWeight.bold)),
-              );
+              return ListTile(dense: true, visualDensity: const VisualDensity(vertical: -4), title: Text(k['z'], style: const TextStyle(fontSize: 13)), trailing: Text('${k['t'].toStringAsFixed(1)} °C', style: TextStyle(color: _sicaklikRenk(k['t']), fontWeight: FontWeight.bold)));
             },
           ),
         ),
@@ -217,7 +205,6 @@ class _AnaSayfaState extends State<AnaSayfa> {
     final gercekMah = dolan >= 2 ? ((_girenMah * 0.94) / dolan) * 100 : 0.0;
     final saglik = gercekMah > 0 ? min(100.0, (gercekMah / fabMah) * 100) : 0.0;
 
-    // Kalan sarj suresi hesabi
     final kalanMah = fabMah * ((100 - _seviye) / 100.0);
     String sureMetni = "Şarjda değil";
     if (_sarjOluyor && netMa > 50) {
@@ -236,11 +223,12 @@ class _AnaSayfaState extends State<AnaSayfa> {
         TextField(controller: _kapasiteCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fabrika Batarya Kapasitesi (mAh)', border: OutlineInputBorder())),
         const SizedBox(height: 8),
         _kutu('Batarya Sağlığı (Kayıplar Dahil)', dolan >= 2 ? '%${saglik.toStringAsFixed(1)} (${gercekMah.toInt()} / ${fabMah.toInt()} mAh)' : '${_girenMah.toStringAsFixed(1)} mAh birikti (Min %2 şarj edin)', Colors.purpleAccent),
-        const Divider(height: 24),
-        const Text('Oyun İçi Şeffaf Yüzer Pencere (Overlay)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+        const Divider(height: 20),
+        const Text('Şeffaf Yüzer Pencere (Overlay) İçeriği', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
         CheckboxListTile(dense: true, title: const Text('Sıcaklık (°C)'), value: _ovTemp, onChanged: (v) => setState(() => _ovTemp = v!)),
         CheckboxListTile(dense: true, title: const Text('Şarj Gücü (Watt)'), value: _ovWatt, onChanged: (v) => setState(() => _ovWatt = v!)),
-        CheckboxListTile(dense: true, title: const Text('Anlık FPS'), value: _ovFps, onChanged: (v) => setState(() => _ovFps = v!)),
+        CheckboxListTile(dense: true, title: const Text('Şarj Bitiş Süresi (dk)'), value: _ovEta, onChanged: (v) => setState(() => _ovEta = v!)),
+        CheckboxListTile(dense: true, title: const Text('Anlık Oyun FPS'), value: _ovFps, onChanged: (v) => setState(() => _ovFps = v!)),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(backgroundColor: _ovAktif ? Colors.redAccent : Colors.greenAccent, foregroundColor: Colors.black),
           onPressed: () async {
@@ -248,7 +236,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
               await _ch.invokeMethod('stopOverlay');
               setState(() => _ovAktif = false);
             } else {
-              final ok = await _ch.invokeMethod('startOverlay', {'temp': _ovTemp, 'watt': _ovWatt, 'fps': _ovFps});
+              final ok = await _ch.invokeMethod('startOverlay', {'temp': _ovTemp, 'watt': _ovWatt, 'fps': _ovFps, 'eta': _ovEta, 'cap': fabMah});
               if (ok == true) setState(() => _ovAktif = true);
             }
           },
@@ -261,7 +249,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
 
   Widget _kutu(String b, String d, Color c) => Card(
     color: const Color(0xFF161D29),
-    child: ListTile(title: Text(b, style: const TextStyle(fontSize: 12, color: Colors.grey)), subtitle: Text(d, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: c))),
+    child: ListTile(title: Text(b, style: const TextStyle(fontSize: 12, color: Colors.grey)), subtitle: Text(d, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))),
   );
 }
 class SensorMenuEkrani extends StatelessWidget {
@@ -272,9 +260,9 @@ class SensorMenuEkrani extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         _kart(context, 'Rakım Ölçer', 'Barometre ve Çevrimdışı GPS', Icons.terrain, Colors.lightBlueAccent, 'rakim'),
-        _kart(context, 'Desibel Ölçer (dB)', 'Gürültü Seviyesi ve Canlı Grafik', Icons.graphic_eq, Colors.orangeAccent, 'desibel'),
-        _kart(context, 'Lümen / Işık Ölçer (Lux)', 'Ortam Işığı ve Canlı Grafik', Icons.light_mode, Colors.yellowAccent, 'lumen'),
-        _kart(context, 'Dijital Su Terazisi', 'X / Y Eksen Eğim ve Denge Ölçer', Icons.straighten, Colors.greenAccent, 'terazi'),
+        _kart(context, 'Desibel Ölçer (dB)', 'Akıcı Grafikli Ses Ölçümü', Icons.graphic_eq, Colors.orangeAccent, 'desibel'),
+        _kart(context, 'Lümen / Işık Ölçer (Lux)', 'Akıcı Grafikli Işık Ölçümü', Icons.light_mode, Colors.yellowAccent, 'lumen'),
+        _kart(context, 'Dijital Su Terazisi', '60 FPS Yüksek Hızlı Eğim Ölçer', Icons.straighten, Colors.greenAccent, 'terazi'),
       ],
     );
   }
@@ -282,13 +270,7 @@ class SensorMenuEkrani extends StatelessWidget {
   Widget _kart(BuildContext ctx, String t, String s, IconData i, Color c, String tip) => Card(
     color: const Color(0xFF161D29),
     margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(
-      leading: Icon(i, color: c, size: 32),
-      title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(s, style: const TextStyle(fontSize: 12)),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-      onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => TekSensorSayfasi(tip: tip))),
-    ),
+    child: ListTile(leading: Icon(i, color: c, size: 32), title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(s, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => TekSensorSayfasi(tip: tip)))),
   );
 }
 
@@ -309,14 +291,14 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
 
   String _yorumla(double v) {
     if (widget.tip == 'desibel') {
-      if (v < 45) return "Sessiz Ortam (İdeal)";
-      if (v < 70) return "Normal Konuşma / Orta Ses";
-      return "⚠️ ÇOK GÜRÜLTÜLÜ ORTAM!";
+      if (v < 45) return "Sessiz Ortam";
+      if (v < 70) return "Normal Konuşma";
+      return "⚠️ ÇOK GÜRÜLTÜLÜ!";
     }
     if (widget.tip == 'lumen') {
-      if (v < 50) return "Karanlık / Loş Ortam";
-      if (v < 400) return "Normal İç Mekan Aydınlatması";
-      return "☀️ ÇOK PARLAK / GÜNEŞ IŞIĞI";
+      if (v < 50) return "Karanlık / Loş";
+      if (v < 400) return "Normal İç Mekan";
+      return "☀️ ÇOK PARLAK IŞIK";
     }
     return "";
   }
@@ -330,24 +312,40 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
 
     setState(() { _calisiyor = true; _grafikVeri.clear(); });
 
-    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+    // Terazi ve grafikler icin 33ms (~30-60 FPS) yuksek akicilik dongusu
+    final aralik = widget.tip == 'desibel' ? 180 : 33;
+    _timer = Timer.periodic(Duration(milliseconds: aralik), (_) async {
       if (!mounted || !_calisiyor) return;
       if (widget.tip == 'lumen') {
         final v = (await _ch.invokeMethod('getLight') as num).toDouble();
-        setState(() { _deger = v; _durumNotu = _yorumla(v); _grafikVeri.add(v); if (_grafikVeri.length > 40) _grafikVeri.removeAt(0); });
+        setState(() {
+          _deger = _deger + (v - _deger) * 0.35;
+          _durumNotu = _yorumla(_deger);
+          _grafikVeri.add(_deger);
+          if (_grafikVeri.length > 60) _grafikVeri.removeAt(0);
+        });
       } else if (widget.tip == 'desibel') {
         final v = (await _ch.invokeMethod('getDecibel') as num).toDouble();
-        setState(() { _deger = v < 0 ? 0 : v; _durumNotu = v < 0 ? "Mikrofon İzni Gerekli" : _yorumla(_deger); _grafikVeri.add(_deger); if (_grafikVeri.length > 40) _grafikVeri.removeAt(0); });
+        setState(() {
+          final hedef = v < 0 ? 0.0 : v;
+          _deger = _deger + (hedef - _deger) * 0.5;
+          _durumNotu = v < 0 ? "Mikrofon İzni Gerekli" : _yorumla(_deger);
+          _grafikVeri.add(_deger);
+          if (_grafikVeri.length > 50) _grafikVeri.removeAt(0);
+        });
       } else if (widget.tip == 'rakim') {
         final res = await _ch.invokeMethod('getAltitude');
         final alt = (res['alt'] as num).toDouble();
-        setState(() { _deger = alt; _durumNotu = alt == -999.0 ? "GPS Sinyali Bekleniyor" : (res['baro'] ? "Barometre Rakımı" : "GPS Rakımı"); });
+        setState(() { _deger = alt; _durumNotu = alt == -999.0 ? "GPS Bekleniyor" : (res['baro'] ? "Barometre Rakımı" : "GPS Rakımı"); });
       } else if (widget.tip == 'terazi') {
         final res = await _ch.invokeMethod('getLevel');
+        final hedefX = (res['x'] as num).toDouble() * 9.0;
+        final hedefY = (res['y'] as num).toDouble() * 9.0;
         setState(() {
-          _egimX = (res['x'] as num).toDouble() * 9.0;
-          _egimY = (res['y'] as num).toDouble() * 9.0;
-          _durumNotu = (_egimX.abs() < 1.5 && _egimY.abs() < 1.5) ? "✅ TAM TERAZİDE (DÜZ)" : "Eğimli Yüzey";
+          // Yumusak gecis filtresi (takilmayi onler)
+          _egimX = _egimX + (hedefX - _egimX) * 0.28;
+          _egimY = _egimY + (hedefY - _egimY) * 0.28;
+          _durumNotu = (_egimX.abs() < 1.2 && _egimY.abs() < 1.2) ? "✅ TAM TERAZİDE" : "Eğimli Yüzey";
         });
       }
     });
@@ -379,15 +377,15 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
           children: [
             if (widget.tip == 'terazi') ...[
               Container(
-                width: 180, height: 180,
+                width: 200, height: 200,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF161D29), border: Border.all(color: Colors.greenAccent, width: 2)),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white38))),
+                    Container(width: 44, height: 44, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white38))),
                     Transform.translate(
-                      offset: Offset((_egimX * 1.5).clamp(-65.0, 65.0), (_egimY * 1.5).clamp(-65.0, 65.0)),
-                      child: Container(width: 26, height: 26, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.greenAccent)),
+                      offset: Offset((_egimX * 1.6).clamp(-72.0, 72.0), (_egimY * 1.6).clamp(-72.0, 72.0)),
+                      child: Container(width: 28, height: 28, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.greenAccent)),
                     ),
                   ],
                 ),
@@ -400,17 +398,8 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
             const SizedBox(height: 8),
             Text(_durumNotu, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white70)),
             const SizedBox(height: 20),
-            if (grafikVar) ...[
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text(widget.tip == 'desibel' ? '100 dB (Çok Gürültülü)' : '1000 Lux (Parlak)', style: const TextStyle(fontSize: 10, color: Colors.redAccent)),
-                const Text('Kırmızı Çizgi = Yüksek Eşik', style: TextStyle(fontSize: 10, color: Colors.grey)),
-              ]),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: 160, width: double.infinity,
-                child: CustomPaint(painter: GelismisGrafik(_grafikVeri, renk, widget.tip == 'lumen' ? 1000.0 : 100.0, widget.tip == 'lumen' ? 400.0 : 70.0)),
-              ),
-            ],
+            if (grafikVar)
+              SizedBox(height: 160, width: double.infinity, child: CustomPaint(painter: AkiciGrafik(_grafikVeri, renk, widget.tip == 'lumen' ? 1000.0 : 100.0, widget.tip == 'lumen' ? 400.0 : 70.0))),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity, height: 50,
@@ -420,6 +409,181 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
                 icon: Icon(_calisiyor ? Icons.stop : Icons.play_arrow),
                 label: Text(_calisiyor ? 'Durdur ve Kapat' : 'Çalıştır', style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class DonanimTestMenusu extends StatelessWidget {
+  const DonanimTestMenusu({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _item(context, 'Hoparlör Temizleme', '165-800 Hz Ses Dalgası ile Toz/Su Atma', Icons.volume_up, Colors.cyanAccent, const HoparlorTemizleEkrani()),
+        _item(context, 'Ölü Piksel & Ekran Testi', 'Tam Ekran Renk ve Yanık Kontrolü', Icons.monitor, Colors.pinkAccent, const OluPikselEkrani()),
+        _item(context, 'Çoklu Dokunmatik (Multi-Touch)', 'Aynı Anda Parmak Algılama Testi', Icons.touch_app, Colors.amberAccent, const MultiTouchEkrani()),
+        _item(context, 'Ekran Renk Ayarları (Kalibrasyon)', 'Tüm Ekrana RGB Ton ve Sıcaklık Filtresi', Icons.palette, Colors.greenAccent, const EkranRenkAyarEkrani()),
+      ],
+    );
+  }
+
+  Widget _item(BuildContext ctx, String t, String s, IconData i, Color c, Widget sayfa) => Card(
+    color: const Color(0xFF161D29),
+    margin: const EdgeInsets.only(bottom: 12),
+    child: ListTile(leading: Icon(i, color: c, size: 30), title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(s, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => sayfa))),
+  );
+}
+
+class HoparlorTemizleEkrani extends StatefulWidget {
+  const HoparlorTemizleEkrani({super.key});
+  @override
+  State<HoparlorTemizleEkrani> createState() => _HoparlorTemizleEkraniState();
+}
+
+class _HoparlorTemizleEkraniState extends State<HoparlorTemizleEkrani> {
+  static const _ch = MethodChannel('com.example.batarya/pro');
+  double _hz = 165.0;
+  bool _caliyor = false;
+
+  @override
+  void dispose() { _ch.invokeMethod('playCleanTone', {'start': false}); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Hoparlör Temizleme'), backgroundColor: const Color(0xFF121822)),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('${_hz.toInt()} Hz', style: const TextStyle(fontSize: 52, fontWeight: FontWeight.bold, color: Colors.cyanAccent)),
+            const Text('Sesi en yükseğe açıp hoparlörü aşağı tutun', style: TextStyle(color: Colors.grey)),
+            Slider(value: _hz, min: 100, max: 800, onChanged: (v) => setState(() => _hz = v)),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: _caliyor ? Colors.redAccent : Colors.cyanAccent, foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 50)),
+              onPressed: () async {
+                final yeni = !_caliyor;
+                await _ch.invokeMethod('playCleanTone', {'hz': _hz, 'start': yeni});
+                setState(() => _caliyor = yeni);
+              },
+              icon: Icon(_caliyor ? Icons.stop : Icons.waves),
+              label: Text(_caliyor ? 'Durdur' : 'Temizleme Sesini Başlat', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class OluPikselEkrani extends StatefulWidget {
+  const OluPikselEkrani({super.key});
+  @override
+  State<OluPikselEkrani> createState() => _OluPikselEkraniState();
+}
+
+class _OluPikselEkraniState extends State<OluPikselEkrani> {
+  final List _renkler = [Colors.red, Colors.green, Colors.blue, Colors.white, Colors.black, Colors.grey];
+  int _idx = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => setState(() => _idx = (_idx + 1) % _renkler.length),
+      onLongPress: () => Navigator.pop(context),
+      child: Scaffold(
+        backgroundColor: _renkler[_idx],
+        body: Center(
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            color: Colors.black45,
+            child: const Text('Renk değiştirmek için dokunun\nÇıkmak için basılı tutun', textAlign: TextAlign.center, style: TextStyle(color: Colors.white)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MultiTouchEkrani extends StatefulWidget {
+  const MultiTouchEkrani({super.key});
+  @override
+  State<MultiTouchEkrani> createState() => _MultiTouchEkraniState();
+}
+
+class _MultiTouchEkraniState extends State<MultiTouchEkrani> {
+  final Map _noktalar = {};
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Dokunmatik Test (${_noktalar.length} Parmak)'), backgroundColor: const Color(0xFF121822)),
+      body: Listener(
+        onPointerDown: (e) => setState(() => _noktalar[e.pointer] = e.localPosition),
+        onPointerMove: (e) => setState(() => _noktalar[e.pointer] = e.localPosition),
+        onPointerUp: (e) => setState(() => _noktalar.remove(e.pointer)),
+        onPointerCancel: (e) => setState(() => _noktalar.remove(e.pointer)),
+        child: Container(
+          color: const Color(0xFF0A0E14),
+          width: double.infinity, height: double.infinity,
+          child: Stack(
+            children: _noktalar.entries.map((entry) {
+              final pos = entry.value as Offset;
+              return Positioned(
+                left: pos.dx - 35, top: pos.dy - 35,
+                child: Container(width: 70, height: 70, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.amberAccent.withOpacity(0.5), border: Border.all(color: Colors.amberAccent, width: 2))),
+              );
+            }).toList(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class EkranRenkAyarEkrani extends StatefulWidget {
+  const EkranRenkAyarEkrani({super.key});
+  @override
+  State<EkranRenkAyarEkrani> createState() => _EkranRenkAyarEkraniState();
+}
+
+class _EkranRenkAyarEkraniState extends State<EkranRenkAyarEkrani> {
+  static const _ch = MethodChannel('com.example.batarya/pro');
+  double _r = 255, _g = 210, _b = 180, _yogunluk = 0;
+
+  Future<void> _guncelle() async {
+    await _ch.invokeMethod('setColorFilter', {'r': _r.toInt(), 'g': _g.toInt(), 'b': _b.toInt(), 'a': _yogunluk.toInt()});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ekran Renk Ayarları'), backgroundColor: const Color(0xFF121822)),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            const Text('Ekran paneli renk dengesini (Kırmızı / Yeşil / Mavi) ve filtre yoğunluğunu ayarlayın:', style: TextStyle(color: Colors.grey)),
+            const SizedBox(height: 16),
+            Text('Filtre Yoğunluğu: %${((_yogunluk / 150) * 100).toInt()}'),
+            Slider(value: _yogunluk, min: 0, max: 150, onChanged: (v) { setState(() => _yogunluk = v); _guncelle(); }),
+            Text('Kırmızı Ton (R): ${_r.toInt()}', style: const TextStyle(color: Colors.redAccent)),
+            Slider(value: _r, min: 0, max: 255, activeColor: Colors.redAccent, onChanged: (v) { setState(() => _r = v); _guncelle(); }),
+            Text('Yeşil Ton (G): ${_g.toInt()}', style: const TextStyle(color: Colors.greenAccent)),
+            Slider(value: _g, min: 0, max: 255, activeColor: Colors.greenAccent, onChanged: (v) { setState(() => _g = v); _guncelle(); }),
+            Text('Mavi Ton (B): ${_b.toInt()}', style: const TextStyle(color: Colors.blueAccent)),
+            Slider(value: _b, min: 0, max: 255, activeColor: Colors.blueAccent, onChanged: (v) { setState(() => _b = v); _guncelle(); }),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () { setState(() => _yogunluk = 0); _guncelle(); },
+              child: const Text('Renk Filtresini Sıfırla (Kapat)'),
             ),
           ],
         ),
