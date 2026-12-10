@@ -65,7 +65,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
   double _sicaklik = 0, _akimMa = 0;
   int _voltaj = 0, _seviye = 0;
   bool _sarjOluyor = false;
-  final List> _kayitlar = [];
+  final List _kayitlar = [];
 
   final _kapasiteCtrl = TextEditingController(text: "5000");
   double _bostaMa = 350.0, _girenMah = 0.0;
