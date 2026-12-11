@@ -27,16 +27,19 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     private var currentPressure = 0f
     private var accelX = 0f
     private var accelY = 0f
+    private var accelZ = 0f
     private var hasBarometer = false
 
     private var windowManager: WindowManager? = null
     private var overlayView: TextView? = null
     private var colorFilterView: View? = null
     private var overlayHandler: Handler? = null
+
     private var showTemp = true
     private var showWatt = true
     private var showFps = true
     private var showEta = true
+    private var showDrainEta = true
     private var batCapMah = 5000.0
     private var lastFrameTime = 0L
     private var currentFps = 60
@@ -55,12 +58,11 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                 "setBaro" -> { toggleSensor(Sensor.TYPE_PRESSURE, call.argument<Boolean>("enable") ?: false); result.success(true) }
                 "getAltitude" -> result.success(mapOf("alt" to getAltitude(), "baro" to hasBarometer))
                 "setAccel" -> { toggleSensor(Sensor.TYPE_ACCELEROMETER, call.argument<Boolean>("enable") ?: false); result.success(true) }
-                "getLevel" -> result.success(mapOf("x" to accelX.toDouble(), "y" to accelY.toDouble()))
+                "getLevel" -> result.success(mapOf("x" to accelX.toDouble(), "y" to accelY.toDouble(), "z" to accelZ.toDouble()))
                 "getDecibel" -> result.success(getDecibel())
-                "playCleanTone" -> {
-                    val hz = call.argument<Double>("hz") ?: 165.0
+                "startAutoClean" -> {
                     val start = call.argument<Boolean>("start") ?: false
-                    if (start) startTone(hz) else tonePlaying = false
+                    if (start) startAutoSweepTone() else tonePlaying = false
                     result.success(true)
                 }
                 "setColorFilter" -> {
@@ -75,6 +77,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                     showWatt = call.argument<Boolean>("watt") ?: true
                     showFps = call.argument<Boolean>("fps") ?: true
                     showEta = call.argument<Boolean>("eta") ?: true
+                    showDrainEta = call.argument<Boolean>("drain") ?: true
                     batCapMah = call.argument<Double>("cap") ?: 5000.0
                     result.success(startFloatingOverlay())
                 }
@@ -100,9 +103,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
         val v = View(this).apply { setBackgroundColor(Color.argb(a, r, g, b)) }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            type,
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
@@ -111,26 +112,32 @@ class MainActivity: FlutterActivity(), SensorEventListener {
         return true
     }
 
-    private fun startTone(hz: Double) {
+    private fun startAutoSweepTone() {
         if (tonePlaying) return
         tonePlaying = true
         Thread {
             val sampleRate = 44100
-            val numSamples = sampleRate
-            val sample = DoubleArray(numSamples)
-            val generatedSnd = ByteArray(2 * numSamples)
-            for (i in 0 until numSamples) sample[i] = sin(2.0 * PI * i / (sampleRate / hz))
-            var idx = 0
-            for (dVal in sample) {
-                val valShort = (dVal * 32767).toInt().toShort()
-                generatedSnd[idx++] = (valShort.toInt() and 0x00ff).toByte()
-                generatedSnd[idx++] = ((valShort.toInt() and 0xff00) ushr 8).toByte()
-            }
-            val track = AudioTrack(AudioManager.STREAM_MUSIC, sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, generatedSnd.size, AudioTrack.MODE_STREAM)
+            val chunkSize = 2205 // 50ms paketler
+            val buffer = ByteArray(chunkSize * 2)
+            val track = AudioTrack(AudioManager.STREAM_MUSIC, sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer.size * 2, AudioTrack.MODE_STREAM)
             track.play()
-            while (tonePlaying) { track.write(generatedSnd, 0, generatedSnd.size) }
-            track.stop()
-            track.release()
+            var phase = 0.0
+            var step = 0
+            while (tonePlaying && step < 300) { // 15 saniye otomatik tarama
+                val progress = (step % 100) / 100.0
+                val hz = 165.0 + (485.0 * progress) // 165 Hz -> 650 Hz otomatik tarama
+                for (i in 0 until chunkSize) {
+                    val sample = sin(phase)
+                    phase += 2.0 * PI * hz / sampleRate
+                    val valShort = (sample * 32767).toInt().toShort()
+                    buffer[i * 2] = (valShort.toInt() and 0x00ff).toByte()
+                    buffer[i * 2 + 1] = ((valShort.toInt() and 0xff00) ushr 8).toByte()
+                }
+                track.write(buffer, 0, buffer.size)
+                step++
+            }
+            tonePlaying = false
+            try { track.stop(); track.release() } catch (_: Exception) {}
         }.start()
     }
 
@@ -142,13 +149,13 @@ class MainActivity: FlutterActivity(), SensorEventListener {
         stopFloatingOverlay()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val tv = TextView(this).apply {
-            setTextColor(Color.GREEN)
-            textSize = 12.5f
+            setTextColor(Color.WHITE)
+            textSize = 12f
             setPadding(22, 12, 22, 12)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#AA0D131A"))
+                setColor(Color.parseColor("#B80D1117"))
                 cornerRadius = 22f
-                setStroke(2, Color.parseColor("#6600E676"))
+                setStroke(2, Color.parseColor("#88EF5350"))
             }
         }
 
@@ -156,7 +163,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 120 }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 110 }
 
         tv.setOnTouchListener(object : View.OnTouchListener {
             private var initX = 0; private var initY = 0; private var touchX = 0f; private var touchY = 0f
@@ -183,17 +190,24 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                 val level = b["level"] as Int
                 val ma = abs(b["currentMa"] as Double)
                 val isChg = b["isCharging"] as Boolean
-                val watt = if (isChg) (volt * ma) / 1000.0 else 0.0
+                val watt = (volt * ma) / 1000.0
 
                 val parts = mutableListOf<String>()
                 if (showTemp) parts.add("🌡 ${String.format("%.1f", temp)}°C")
-                if (showWatt) parts.add(if (isChg) "⚡ ${String.format("%.1f", watt)}W" else "🔋 Boşta")
-                if (showEta) {
-                    if (isChg && ma > 50 && level < 100) {
+                if (showWatt) parts.add(if (isChg) "⚡ +${String.format("%.1f", watt)}W" else "🔋 -${String.format("%.1f", watt)}W")
+                if (showEta && isChg) {
+                    if (ma > 50 && level < 100) {
                         val remMah = batCapMah * ((100 - level) / 100.0)
                         val mins = ((remMah / ma) * 60).toInt()
-                        parts.add("⏳ ${mins}dk")
+                        parts.add("⏳ Dolum: ${mins}dk")
                     } else if (level >= 100) parts.add("✅ Dolu")
+                }
+                if (showDrainEta && !isChg && ma > 50) {
+                    val leftMah = batCapMah * (level / 100.0)
+                    val leftMins = ((leftMah / ma) * 60).toInt()
+                    val h = leftMins / 60
+                    val m = leftMins % 60
+                    parts.add(if (h > 0) "⏱ ${h}sa ${m}dk" else "⏱ ${m}dk")
                 }
                 if (showFps) parts.add("🎮 $currentFps FPS")
 
@@ -226,7 +240,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     }
         private fun toggleSensor(type: Int, enable: Boolean) {
         val s = sensorManager.getDefaultSensor(type) ?: return
-        if (enable) sensorManager.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
+        if (enable) sensorManager.registerListener(this, s, SensorManager.SENSOR_DELAY_FASTEST)
         else sensorManager.unregisterListener(this, s)
     }
 
@@ -256,17 +270,22 @@ class MainActivity: FlutterActivity(), SensorEventListener {
     private fun getDecibel(): Double {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return -1.0
         return try {
-            val minBuf = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf)
+            val rate = 44100
+            val minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf)
             val buffer = ShortArray(minBuf)
             recorder.startRecording()
             val read = recorder.read(buffer, 0, minBuf)
             recorder.stop()
             recorder.release()
             var sum = 0.0
-            for (i in 0 until read) sum += buffer[i] * buffer[i]
+            for (i in 0 until read) {
+                val norm = buffer[i] / 32768.0
+                sum += norm * norm
+            }
             val rms = sqrt(sum / read)
-            if (rms > 1) 20 * log10(rms) else 0.0
+            val db = if (rms > 0.00001) 20 * log10(rms) + 96.0 else 15.0
+            db.coerceIn(15.0, 120.0)
         } catch (e: Exception) { 0.0 }
     }
 
@@ -274,7 +293,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
         when (event?.sensor?.type) {
             Sensor.TYPE_LIGHT -> currentLux = event.values[0]
             Sensor.TYPE_PRESSURE -> currentPressure = event.values[0]
-            Sensor.TYPE_ACCELEROMETER -> { accelX = event.values[0]; accelY = event.values[1] }
+            Sensor.TYPE_ACCELEROMETER -> { accelX = event.values[0]; accelY = event.values[1]; accelZ = event.values[2] }
         }
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
