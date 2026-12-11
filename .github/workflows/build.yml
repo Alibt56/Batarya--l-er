@@ -1,12 +1,9 @@
-name: Build Offline Pro v4
+name: Build Offline Pro v6
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -21,7 +18,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Android Altyapisi, Izinler ve Ikon
+      - name: Android Altyapisi, Izinler ve Batarya-Termometre Ikonu
         run: |
           flutter create --org com.example --project-name batarya_sicaklik --platforms android .
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -33,13 +30,17 @@ jobs:
           
           cat << 'EOF' > android/app/src/main/res/drawable/ic_bg.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#0D131A" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#111317" android:pathData="M0,0h108v108h-108z"/>
           </vector>
           EOF
 
           cat << 'EOF' > android/app/src/main/res/drawable/ic_fg.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#00E676" android:pathData="M58,20L34,58h17l-5,30l24,-38H53L58,20z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M41,24h14v4h4c3.3,0 6,2.7 6,6v22h-4V34c0,-1.1 -0.9,-2 -2,-2H37c-1.1,0 -2,0.9 -2,2v40c0,1.1 0.9,2 2,2h20v4H37c-3.3,0 -6,-2.7 -6,-6V34c0,-3.3 2.7,-6 6,-6h4V24z"/>
+            <path android:fillColor="#2EE573" android:pathData="M38,36h20v11H38zM38,50h20v11H38zM38,64h17v10H38z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M68,42c-3.3,0 -6,2.7 -6,6v16.5c-2.4,1.8 -4,4.7 -4,8c0,5.5 4.5,10 10,10s10,-4.5 10,-10c0,-3.3 -1.6,-6.2 -4,-8V48C74,44.7 71.3,42 68,42z"/>
+            <path android:fillColor="#FF3B30" android:pathData="M68,46c-1.1,0 -2,0.9 -2,2v18.2c-2.3,0.9 -4,3.1 -4,5.8c0,3.3 2.7,6 6,6s6,-2.7 6,-6c0,-2.7 -1.7,-4.9 -4,-5.8V48C70,46.9 69.1,46 68,46z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M78,48h7v2.5h-7zM78,54h5v2.5h-5zM78,60h7v2.5h-7z"/>
           </vector>
           EOF
 
@@ -50,48 +51,12 @@ jobs:
           </adaptive-icon>
           EOF
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-      - name: Release APK Derle
-        id: build_apk
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          flutter build apk --release 2>&1 | tee build_error.log
-
-      - name: AI Otomatik Hata Duzeltici
-        if: steps.build_apk.outcome == 'failure' && !contains(github.event.head_commit.message, '[skip-ai]')
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          python3 -c '
-          import os, json, urllib.request, re
-          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-          if not api_key: exit(1)
-          log = open("build_error.log").read()[-4000:]
-          code = open("lib/main.dart").read()
-          prompt = "Asagidaki Flutter derleme hatasini duzelt ve sadece tam Dart kodunu ```dart ... ``` icinde ver:\nHATA:\n" + log + "\nKOD:\n" + code
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-          data = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-          req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-          with urllib.request.urlopen(req) as resp:
-              res = json.loads(resp.read().decode("utf-8"))
-              text = res["candidates"][0]["content"]["parts"][0]["text"]
-              m = re.search(r"```dart\s*(.*?)\s*```", text, re.DOTALL)
-              open("lib/main.dart", "w").write(m.group(1) if m else text)
-          '
-          git config user.name "AI Auto-Fixer"
-          git config user.email "bot@users.noreply.github.com"
-          git add lib/main.dart
-          git commit -m "fix: Derleme hatasi AI tarafindan duzeltildi [skip-ai]"
-          git push
-
-      - name: Derleme Basarisiz
-        if: steps.build_apk.outcome == 'failure'
-        run: exit 1
+                - name: Release APK Derle
+        run: flutter build apk --release
 
       - name: APK Yukle
-        if: steps.build_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: donanim-pro-v4-offline-apk
+          name: donanim-pro-v6-offline-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           
