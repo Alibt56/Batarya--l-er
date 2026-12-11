@@ -1,4 +1,4 @@
-name: Build Offline Pro v6
+name: Build Google Play Release v7
 
 on:
   push:
@@ -18,12 +18,27 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Android Altyapisi, Izinler ve Batarya-Termometre Ikonu
+      - name: Android Altyapisi, Play Store Imza ve Ikon Kurulumu
         run: |
-          flutter create --org com.example --project-name batarya_sicaklik --platforms android .
+          flutter create --org com.alibt.donanimpro --project-name batarya_sicaklik --platforms android .
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i '/android.permission.INTERNET/d' $MANIFEST
           sed -i '/<application/i \    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>' $MANIFEST
+          sed -i 's/android:label="batarya_sicaklik"/android:label="Donanım \& Batarya Pro"/g' $MANIFEST
+
+          keytool -genkey -v -keystore android/app/release-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias donanimkey -storepass 123456 -keypass 123456 -dname "CN=Ali Bato, OU=Dev, O=DonanimPro, L=Istanbul, S=Istanbul, C=TR"
+
+          cat << 'EOF' > android/key.properties
+          storePassword=123456
+          keyPassword=123456
+          keyAlias=donanimkey
+          storeFile=release-keystore.jks
+          EOF
+
+          GRADLE_FILE="android/app/build.gradle.kts"
+          if [ ! -f "$GRADLE_FILE" ]; then GRADLE_FILE="android/app/build.gradle"; fi
+          sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.create("release") { storeFile = file("release-keystore.jks"); storePassword = "123456"; keyAlias = "donanimkey"; keyPassword = "123456" }/g' $GRADLE_FILE || true
+          sed -i 's/signingConfig signingConfigs.debug/signingConfigs { release { storeFile file("release-keystore.jks"); storePassword "123456"; keyAlias "donanimkey"; keyPassword "123456" } } buildTypes { release { signingConfig signingConfigs.release } }/g' $GRADLE_FILE || true
 
           rm -rf android/app/src/main/res/mipmap-*
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/drawable
@@ -52,12 +67,17 @@ jobs:
           EOF
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
-      - name: Release APK Derle
-        run: flutter build apk --release
+      - name: Release APK ve Google Play AAB Derle
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
 
-      - name: APK Yukle
+      - name: Play Store Paketlerini Yukle (AAB + APK + Keystore)
         uses: actions/upload-artifact@v4
         with:
-          name: donanim-pro-v6-offline-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          
+          name: google-play-release-v7
+          path: |
+            build/app/outputs/bundle/release/app-release.aab
+            build/app/outputs/flutter-apk/app-release.apk
+            android/app/release-keystore.jks
+            
