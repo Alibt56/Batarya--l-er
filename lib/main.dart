@@ -618,7 +618,7 @@ class _HoparlorTemizleEkraniState extends State<HoparlorTemizleEkrani> {
             const Text('Başlattığınızda 15 saniye boyunca otomatik dalga frekansı uygulanır. Sesi en sona açıp telefonu aşağı eğin.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
             const SizedBox(height: 28),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: _calisiyor ? Colors.redAccent : Colors.cyanAccent, foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 52)),
+              style: ElevatedButton.styleFrom(backgroundColor: _caliyor ? Colors.redAccent : Colors.cyanAccent, foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 52)),
               onPressed: _caliyor ? _durdur : _baslat,
               icon: Icon(_caliyor ? Icons.stop : Icons.play_arrow),
               label: Text(_caliyor ? 'Durdur' : 'Otomatik Temizlemeyi Başlat', style: const TextStyle(fontWeight: FontWeight.bold)),
