@@ -33,8 +33,13 @@ class DesibelKadranPainter extends CustomPainter {
     const sweepAngle = 270 * pi / 180;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius - 22),
-      startAngle, sweepAngle, false,
-      Paint()..color = Colors.white..strokeWidth = 5..style = PaintingStyle.stroke,
+      startAngle,
+      sweepAngle,
+      false,
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 5
+        ..style = PaintingStyle.stroke,
     );
 
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
@@ -116,6 +121,7 @@ class DolguGrafikPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter old) => true;
 }
+
 class AnaSayfa extends StatefulWidget {
   const AnaSayfa({super.key});
   @override
@@ -187,7 +193,10 @@ class _AnaSayfaState extends State<AnaSayfa> {
   }
 
   @override
-  void dispose() { _batTimer?.cancel(); super.dispose(); }
+  void dispose() {
+    _batTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -313,10 +322,11 @@ class _AnaSayfaState extends State<AnaSayfa> {
   }
 
   Widget _kutu(String b, String d, Color c) => Card(
-    color: const Color(0xFF161D29),
-    child: ListTile(title: Text(b, style: const TextStyle(fontSize: 12, color: Colors.grey)), subtitle: Text(d, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))),
-  );
+        color: const Color(0xFF161D29),
+        child: ListTile(title: Text(b, style: const TextStyle(fontSize: 12, color: Colors.grey)), subtitle: Text(d, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c))),
+      );
 }
+
 class SensorMenuEkrani extends StatelessWidget {
   const SensorMenuEkrani({super.key});
   @override
@@ -333,10 +343,10 @@ class SensorMenuEkrani extends StatelessWidget {
   }
 
   Widget _kart(BuildContext ctx, String t, String s, IconData i, Color c, String tip) => Card(
-    color: const Color(0xFF161D29),
-    margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(leading: Icon(i, color: c, size: 32), title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(s, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => TekSensorSayfasi(tip: tip)))),
-  );
+        color: const Color(0xFF161D29),
+        margin: const EdgeInsets.only(bottom: 12),
+        child: ListTile(leading: Icon(i, color: c, size: 32), title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(s, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => TekSensorSayfasi(tip: tip)))),
+      );
 }
 
 class TekSensorSayfasi extends StatefulWidget {
@@ -358,7 +368,10 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
   final List _grafikVeri = [];
 
   Future<void> _baslatDurdur() async {
-    if (_calisiyor) { _durdur(); return; }
+    if (_calisiyor) {
+      _durdur();
+      return;
+    }
     await _ch.invokeMethod('requestPerms');
     if (widget.tip == 'lumen') await _ch.invokeMethod('setLight', {'enable': true});
     if (widget.tip == 'rakim') await _ch.invokeMethod('setBaro', {'enable': true});
@@ -367,7 +380,10 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
     setState(() {
       _calisiyor = true;
       _grafikVeri.clear();
-      _minDb = 999.0; _maxDb = 0.0; _topDb = 0.0; _ornekSayisi = 0;
+      _minDb = 999.0;
+      _maxDb = 0.0;
+      _topDb = 0.0;
+      _ornekSayisi = 0;
     });
 
     final aralik = widget.tip == 'desibel' ? 120 : 30;
@@ -397,7 +413,10 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
       } else if (widget.tip == 'rakim') {
         final res = await _ch.invokeMethod('getAltitude');
         final alt = (res['alt'] as num).toDouble();
-        setState(() { _deger = alt; _durumNotu = alt == -999.0 ? "GPS Bekleniyor" : (res['baro'] ? "Barometre Rakımı" : "GPS Rakımı"); });
+        setState(() {
+          _deger = alt;
+          _durumNotu = alt == -999.0 ? "GPS Bekleniyor" : (res['baro'] ? "Barometre Rakımı" : "GPS Rakımı");
+        });
       } else if (widget.tip == 'terazi') {
         final res = await _ch.invokeMethod('getLevel');
         final hx = (res['x'] as num).toDouble() * 9.0;
@@ -419,7 +438,10 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
   }
 
   @override
-  void dispose() { _durdur(); super.dispose(); }
+  void dispose() {
+    _durdur();
+    super.dispose();
+  }
 
   Color _teraziRenk(double sapma) {
     if (sapma <= 0.8) return Colors.greenAccent;
@@ -536,10 +558,11 @@ class _TekSensorSayfasiState extends State<TekSensorSayfasi> {
   }
 
   Widget _stat(String label, int val) => Column(children: [
-    Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-    Text('$val dB', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-  ]);
+        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        Text('$val dB', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+      ]);
 }
+
 class DonanimTestMenusu extends StatelessWidget {
   const DonanimTestMenusu({super.key});
   @override
@@ -556,10 +579,10 @@ class DonanimTestMenusu extends StatelessWidget {
   }
 
   Widget _item(BuildContext ctx, String t, String s, IconData i, Color c, Widget sayfa) => Card(
-    color: const Color(0xFF161D29),
-    margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(leading: Icon(i, color: c, size: 30), title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(s, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => sayfa))),
-  );
+        color: const Color(0xFF161D29),
+        margin: const EdgeInsets.only(bottom: 12),
+        child: ListTile(leading: Icon(i, color: c, size: 30), title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(s, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => sayfa))),
+      );
 }
 
 class GizlilikPolitikasiEkrani extends StatelessWidget {
@@ -594,20 +617,35 @@ class _HoparlorTemizleEkraniState extends State<HoparlorTemizleEkrani> {
 
   void _baslat() async {
     await _ch.invokeMethod('startAutoClean', {'start': true});
-    setState(() { _caliyor = true; _kalanSn = 15; });
+    setState(() {
+      _caliyor = true;
+      _kalanSn = 15;
+    });
     _sayac = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (_kalanSn <= 1) { _durdur(); } else { setState(() => _kalanSn--); }
+      if (_kalanSn <= 1) {
+        _durdur();
+      } else {
+        setState(() => _kalanSn--);
+      }
     });
   }
 
   void _durdur() {
     _sayac?.cancel();
     _ch.invokeMethod('startAutoClean', {'start': false});
-    if (mounted) setState(() { _caliyor = false; _kalanSn = 15; });
+    if (mounted) {
+      setState(() {
+        _caliyor = false;
+        _kalanSn = 15;
+      });
+    }
   }
 
   @override
-  void dispose() { _durdur(); super.dispose(); }
+  void dispose() {
+    _durdur();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -647,10 +685,16 @@ class _MultiTouchEkraniState extends State<MultiTouchEkrani> {
   final Map _noktalar = {};
 
   @override
-  void initState() { super.initState(); SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky); }
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
 
   @override
-  void dispose() { SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge); super.dispose(); }
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -687,10 +731,16 @@ class _OluPikselEkraniState extends State<OluPikselEkrani> {
   int _idx = 0;
 
   @override
-  void initState() { super.initState(); SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky); }
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
 
   @override
-  void dispose() { SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge); super.dispose(); }
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -726,12 +776,25 @@ class _ElektrikHesapEkraniState extends State<ElektrikHesapEkrani> {
       return;
     }
 
-    if (v != null && a != null) { w = v * a; r = v / a; }
-    else if (v != null && r != null) { a = v / r; w = v * a; }
-    else if (a != null && r != null) { v = a * r; w = v * a; }
-    else if (w != null && v != null) { a = w / v; r = v / a; }
-    else if (w != null && a != null) { v = w / a; r = v / a; }
-    else if (w != null && r != null) { v = sqrt(w * r); a = sqrt(w / r); }
+    if (v != null && a != null) {
+      w = v * a;
+      r = v / a;
+    } else if (v != null && r != null) {
+      a = v / r;
+      w = v * a;
+    } else if (a != null && r != null) {
+      v = a * r;
+      w = v * a;
+    } else if (w != null && v != null) {
+      a = w / v;
+      r = v / a;
+    } else if (w != null && a != null) {
+      v = w / a;
+      r = v / a;
+    } else if (w != null && r != null) {
+      v = sqrt(w * r);
+      a = sqrt(w / r);
+    }
 
     setState(() {
       _sonuc = "Watt (Güç): ${w!.toStringAsFixed(2)} W\nVolt (Gerilim): ${v!.toStringAsFixed(2)} V\nAmper (Akım): ${a!.toStringAsFixed(3)} A\nOhm (Direnç): ${r!.toStringAsFixed(2)} Ω";
