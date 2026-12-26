@@ -80,4 +80,3 @@ jobs:
             build/app/outputs/bundle/release/app-release.aab
             build/app/outputs/flutter-apk/app-release.apk
             android/app/release-keystore.jks
-            
