@@ -39,6 +39,9 @@
     li {
       margin-bottom: 8px;
     }
+    a {
+      color: #58a6ff;
+    }
     hr {
       border: 0;
       border-top: 1px solid #30363d;
@@ -53,22 +56,26 @@
 <body>
   <div class="container">
     <h1>Gizlilik Politikası</h1>
-    <p class="date">Son güncelleme: 26 Aralık 2026 | Geliştirici: Bato Apps</p>
+    <p class="date">Son güncelleme: 28 Aralık 2026 | Geliştirici: Bato Apps</p>
 
-    <p><strong>Donanım &amp; Batarya Pro</strong> ("Uygulama"), kullanıcı gizliliğine tam saygı gösterir. Bu gizlilik politikası, uygulamanın cihazınızda nasıl çalıştığını ve izinleri ne amaçla kullandığını açıklar.</p>
+    <p><strong>Donanım &amp; Batarya Pro</strong> ("Uygulama"), kullanıcı gizliliğine tam saygı gösterir. Bu gizlilik politikası, uygulamanın cihazınızda nasıl çalıştığını, üçüncü taraf hizmetlerini ve izinleri ne amaçla kullandığını açıklar.</p>
 
-    <h2>1. Veri Toplama ve İnternet Erişimi</h2>
-    <p>Bu uygulama <strong>tamamen çevrimdışı (internetsiz)</strong> çalışır ve <code>INTERNET</code> iznine sahip değildir. Ölçülen hiçbir batarya, sıcaklık, şarj gücü, ses, ışık, rakım veya sensör verisi cihazınızdan dışarı gönderilmez, üçüncü taraflarla paylaşılmaz ve herhangi bir sunucuda saklanmaz.</p>
+    <h2>1. Sensör ve Donanım Verileri</h2>
+    <p>Uygulama tarafından ölçülen batarya sıcaklığı, şarj gücü (Watt), ses şiddeti (dB), ışık (Lux), eğim ve rakım verileri <strong>yalnızca cihazınızda yerel olarak işlenir</strong>. Bu donanım ve sensör verileri hiçbir sunucuya gönderilmez, kaydedilmez veya üçüncü taraflarla paylaşılmaz.</p>
 
-    <h2>2. Kullanılan İzinler ve Amaçları</h2>
+    <h2>2. Reklamlar (Google AdMob) ve Uygulama İçi Satın Almalar</h2>
     <ul>
-      <li><strong>Mikrofon (RECORD_AUDIO):</strong> Yalnızca kullanıcı "Ses Ölçer (Desibel)" aracını başlattığında anlık ses şiddetini (dB) hesaplamak için kullanılır. Ses kaydı yapılmaz, saklanmaz ve iletilmez.</li>
-      <li><strong>Konum (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION):</strong> Yalnızca barometre sensörü bulunmayan cihazlarda, "Rakım Ölçer" özelliği açıldığında çevrimdışı GPS üzerinden yükseklik (rakım) bilgisini okumak için kullanılır. Konum geçmişi tutulmaz.</li>
-      <li><strong>Diğer Uygulamaların Üzerinde Gösterme (SYSTEM_ALERT_WINDOW):</strong> Kullanıcının isteğine bağlı olarak sıcaklık, adaptör gücü, kalan süre ve FPS bilgilerini gösteren şeffaf yüzer pencereyi (overlay) ekranda görüntülemek için kullanılır.</li>
+      <li><strong>Google AdMob:</strong> Uygulamanın ücretsiz sürümünde şerit (banner) reklamlar göstermek için Google AdMob kullanılır. AdMob, ilgili reklamları sunabilmek amacıyla cihaz reklam kimliği (Advertising ID) ve temel cihaz bilgilerini Google'ın kendi gizlilik politikasına uygun olarak işleyebilir. Pro sürüm satın alındığında reklamlar tamamen devre dışı bırakılır.</li>
+      <li><strong>Google Play Faturalandırma:</strong> Yüzer pencere ve reklamsız kullanım (Pro) yükseltmesi için yapılan ödemeler tamamen <strong>Google Play</strong> altyapısı üzerinden güvenli şekilde işlenir. Uygulama hiçbir kredi kartı veya ödeme bilginizi görmez ve saklamaz.</li>
     </ul>
 
-    <h2>3. Çocukların Gizliliği</h2>
-    <p>Uygulama hiçbir kişisel veri toplamadığı için her yaş grubundan kullanıcı tarafından güvenle kullanılabilir.</p>
+    <h2>3. Kullanılan İzinler ve Amaçları</h2>
+    <ul>
+      <li><strong>İnternet (INTERNET) ve Faturalandırma (BILLING):</strong> Yalnızca Google AdMob reklamlarını yüklemek ve Google Play üzerinden Pro sürüm satın alımlarını/geri yüklemelerini doğrulamak için kullanılır.</li>
+      <li><strong>Mikrofon (RECORD_AUDIO):</strong> Yalnızca kullanıcı "Ses Ölçer (Desibel)" aracını başlattığında anlık ses şiddetini (dB) hesaplamak için kullanılır. Ses kaydı yapılmaz, saklanmaz ve iletilmez.</li>
+      <li><strong>Konum (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION):</strong> Yalnızca barometre sensörü bulunmayan cihazlarda, "Rakım Ölçer" özelliği açıldığında çevrimdışı GPS üzerinden yükseklik (rakım) bilgisini okumak için kullanılır. Konum geçmişi tutulmaz.</li>
+      <li><strong>Diğer Uygulamaların Üzerinde Gösterme (SYSTEM_ALERT_WINDOW):</strong> Pro sürümde kullanıcının isteğine bağlı olarak sıcaklık, adaptör gücü, kalan süre ve FPS bilgilerini gösteren şeffaf yüzer pencereyi (overlay) ekranda görüntülemek için kullanılır.</li>
+    </ul>
 
     <h2>4. İletişim</h2>
     <p>Bu gizlilik politikası ile ilgili sorularınız için Google Play Store geliştirici sayfasındaki (<strong>Bato Apps</strong>) destek e-posta adresinden bize ulaşabilirsiniz.</p>
@@ -76,21 +83,28 @@
     <hr>
 
     <h1>Privacy Policy (English)</h1>
-    <p class="date">Last updated: December 26, 2026 | Developer: Bato Apps</p>
+    <p class="date">Last updated: December 28, 2026 | Developer: Bato Apps</p>
 
-    <p><strong>Donanım &amp; Batarya Pro</strong> ("the App") is committed to protecting your privacy. This policy explains how the App operates on your device and why it requests specific permissions.</p>
+    <p><strong>Donanım &amp; Batarya Pro</strong> ("the App") is committed to protecting your privacy. This policy explains how the App handles device data, third-party services, and permissions.</p>
 
-    <h2>1. Data Collection &amp; Offline Operation</h2>
-    <p>The App works <strong>100% offline</strong> and does not have the <code>INTERNET</code> permission. No battery, temperature, charging wattage, audio, light, altitude, or sensor data is collected, transmitted, stored on external servers, or shared with third parties.</p>
+    <h2>1. Sensor &amp; Hardware Data</h2>
+    <p>All battery temperature, charging wattage, sound level (dB), light (Lux), tilt, and altitude measurements are processed <strong>strictly locally on your device</strong>. None of this sensor or hardware data is collected, transmitted, or stored on external servers.</p>
 
-    <h2>2. Permissions Used</h2>
+    <h2>2. Advertising (Google AdMob) &amp; In-App Purchases</h2>
     <ul>
-      <li><strong>Microphone (RECORD_AUDIO):</strong> Used solely to measure real-time sound pressure levels (dB) when the user activates the Decibel Meter. No audio is recorded, saved, or transmitted.</li>
-      <li><strong>Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION):</strong> Used strictly to obtain offline GPS altitude data on devices without a hardware barometer when the Altitude Meter is active. No location history is stored.</li>
-      <li><strong>Display Over Other Apps (SYSTEM_ALERT_WINDOW):</strong> Used to display an optional floating overlay showing temperature, adapter wattage, remaining time, and FPS.</li>
+      <li><strong>Google AdMob:</strong> The free version of the App displays banner ads via Google AdMob. AdMob may collect and process device identifiers (such as Advertising ID) to serve ads in accordance with Google's Privacy Policy. Purchasing the Pro upgrade permanently removes all ads.</li>
+      <li><strong>Google Play Billing:</strong> In-app purchases for unlocking the floating overlay and ad-free experience are processed securely through <strong>Google Play Billing</strong>. The App does not access or store any payment or credit card information.</li>
     </ul>
 
-    <h2>3. Contact</h2>
+    <h2>3. Permissions Used</h2>
+    <ul>
+      <li><strong>Internet (INTERNET) &amp; Billing (BILLING):</strong> Used solely to load Google AdMob ads and verify Pro in-app purchases/restores via Google Play.</li>
+      <li><strong>Microphone (RECORD_AUDIO):</strong> Used solely to measure real-time sound pressure levels (dB) when the Decibel Meter is active. No audio is recorded, saved, or transmitted.</li>
+      <li><strong>Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION):</strong> Used strictly to obtain offline GPS altitude data on devices without a hardware barometer when the Altitude Meter is active. No location history is stored.</li>
+      <li><strong>Display Over Other Apps (SYSTEM_ALERT_WINDOW):</strong> Used in the Pro version to display an optional floating overlay showing temperature, adapter wattage, remaining time, and FPS.</li>
+    </ul>
+
+    <h2>4. Contact</h2>
     <p>If you have any questions about this Privacy Policy, you can reach us via the developer support email listed on the <strong>Bato Apps</strong> Google Play Store page.</p>
   </div>
 </body>
