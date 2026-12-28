@@ -38,6 +38,7 @@ jobs:
           GRADLE_FILE="android/app/build.gradle.kts"
           if [ ! -f "$GRADLE_FILE" ]; then GRADLE_FILE="android/app/build.gradle"; fi
           sed -i '/^android {/a \    lint { checkReleaseBuilds = false; abortOnError = false }' $GRADLE_FILE
+          sed -i '/^android {/a \    buildTypes { release { isMinifyEnabled = false; isShrinkResources = false } }' $GRADLE_FILE || true
           sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.create("release") { storeFile = file("release-keystore.jks"); storePassword = "123456"; keyAlias = "donanimkey"; keyPassword = "123456" }/g' $GRADLE_FILE || true
           sed -i 's/signingConfig signingConfigs.debug/signingConfigs { release { storeFile file("release-keystore.jks"); storePassword "123456"; keyAlias "donanimkey"; keyPassword "123456" } } buildTypes { release { signingConfig signingConfigs.release } }/g' $GRADLE_FILE || true
 
@@ -71,8 +72,8 @@ jobs:
       - name: Release APK ve Google Play AAB Derle
         run: |
           flutter pub get
-          flutter build apk --release
-          flutter build appbundle --release
+          flutter build apk --release --no-tree-shake-icons
+          flutter build appbundle --release --no-tree-shake-icons
 
       - name: 1 - Play Store AAB Yukle
         uses: actions/upload-artifact@v4
