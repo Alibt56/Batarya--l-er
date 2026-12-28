@@ -18,6 +18,7 @@ import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.Locale
 import kotlin.math.*
 
 class MainActivity: FlutterActivity(), SensorEventListener {
@@ -83,6 +84,7 @@ class MainActivity: FlutterActivity(), SensorEventListener {
             }
         }
     }
+
     private fun startAutoSweepTone() {
         if (tonePlaying) return
         tonePlaying = true
@@ -161,29 +163,33 @@ class MainActivity: FlutterActivity(), SensorEventListener {
                 val ma = abs(b["currentMa"] as Double)
                 val isChg = b["isCharging"] as Boolean
 
-                // Adaptorden gelen saf guc (cihazin harcadigi + bataryaya giren + %8 donusum payi)
                 val adaptorWatt = if (isChg) ((volt * (ma + idleMa)) / 1000.0) * 1.08 else 0.0
+                val isTr = Locale.getDefault().language == "tr"
 
                 val parts = mutableListOf<String>()
                 if (showTemp) parts.add("🌡 ${String.format("%.1f", temp)}°C")
-                if (showWatt) parts.add(if (isChg) "⚡ ${String.format("%.1f", adaptorWatt)}W" else "🔋 Boşta")
+                if (showWatt) parts.add(if (isChg) "⚡ ${String.format("%.1f", adaptorWatt)}W" else if (isTr) "🔋 Boşta" else "🔋 Idle")
                 if (showEta && isChg) {
                     if (ma > 50 && level < 100) {
                         val remMah = batCapMah * ((100 - level) / 100.0)
                         val mins = ((remMah / ma) * 60).toInt()
-                        parts.add("⏳ Dolum: ${mins}dk")
-                    } else if (level >= 100) parts.add("✅ Dolu")
+                        parts.add(if (isTr) "⏳ Dolum: ${mins}dk" else "⏳ ETA: ${mins}m")
+                    } else if (level >= 100) parts.add(if (isTr) "✅ Dolu" else "✅ Full")
                 }
                 if (showDrainEta && !isChg && ma > 50) {
                     val leftMah = batCapMah * (level / 100.0)
                     val leftMins = ((leftMah / ma) * 60).toInt()
                     val h = leftMins / 60
                     val m = leftMins % 60
-                    parts.add(if (h > 0) "⏱ ${h}sa ${m}dk" else "⏱ ${m}dk")
+                    if (isTr) {
+                        parts.add(if (h > 0) "⏱ ${h}sa ${m}dk" else "⏱ ${m}dk")
+                    } else {
+                        parts.add(if (h > 0) "⏱ ${h}h ${m}m" else "⏱ ${m}m")
+                    }
                 }
                 if (showFps) parts.add("🎮 $currentFps FPS")
 
-                overlayView?.text = if (parts.isEmpty()) "Panel Aktif" else parts.joinToString(" | ")
+                overlayView?.text = if (parts.isEmpty()) (if (isTr) "Panel Aktif" else "Overlay Active") else parts.joinToString(" | ")
                 overlayHandler?.postDelayed(this, 1000)
             }
         }
