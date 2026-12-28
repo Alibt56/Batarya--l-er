@@ -1,4 +1,4 @@
-name: Build Google Play Release v7
+name: Build Google Play Release v8
 
 on:
   push:
@@ -18,13 +18,13 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Android Altyapisi, Play Store Imza ve Ikon Kurulumu
+      - name: Android Altyapisi, AdMob, Billing ve Imza Kurulumu
         run: |
           flutter create --org com.alibt --project-name donanimpro --platforms android .
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i '/android.permission.INTERNET/d' $MANIFEST
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>' $MANIFEST
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="com.android.vending.BILLING"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>' $MANIFEST
           sed -i 's/android:label="donanimpro"/android:label="Donanım \&amp; Batarya Pro"/g' $MANIFEST
+          sed -i '/<\/application>/i \        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>' $MANIFEST
 
           keytool -genkey -v -keystore android/app/release-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias donanimkey -storepass 123456 -keypass 123456 -dname "CN=Ali Bato, OU=Dev, O=DonanimPro, L=Istanbul, S=Istanbul, C=TR"
 
@@ -69,6 +69,7 @@ jobs:
 
       - name: Release APK ve Google Play AAB Derle
         run: |
+          flutter pub get
           flutter build apk --release
           flutter build appbundle --release
 
