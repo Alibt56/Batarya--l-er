@@ -2,8 +2,15 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() => runApp(const DonanimProApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await MobileAds.instance.initialize();
+  runApp(const DonanimProApp());
+}
 
 class DonanimProApp extends StatelessWidget {
   const DonanimProApp({super.key});
@@ -36,10 +43,7 @@ class DesibelKadranPainter extends CustomPainter {
       startAngle,
       sweepAngle,
       false,
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 5
-        ..style = PaintingStyle.stroke,
+      Paint()..color = Colors.white..strokeWidth = 5..style = PaintingStyle.stroke,
     );
 
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
@@ -130,6 +134,10 @@ class AnaSayfa extends StatefulWidget {
 
 class _AnaSayfaState extends State<AnaSayfa> {
   static const _ch = MethodChannel('com.alibt.donanimpro/pro');
+  static const String _proUrunId = 'pro_yuzer_pencere';
+  // Yayinlamadan once asagidaki Test Banner ID'sini kendi AdMob Banner ID'n ile degistir:
+  static const String _bannerId = 'ca-app-pub-3940256099942544/6300978111';
+
   Timer? _batTimer;
   int _sekme = 0;
 
@@ -145,11 +153,88 @@ class _AnaSayfaState extends State<AnaSayfa> {
 
   bool _ovTemp = true, _ovWatt = true, _ovFps = true, _ovEta = true, _ovDrain = true, _ovAktif = false;
 
+  // Reklam ve Pro Satin Alma degiskenleri
+  BannerAd? _bannerAd;
+  bool _bannerYuklendi = false;
+  bool _isPro = false;
+  ProductDetails? _proUrun;
+  StreamSubscription<List<PurchaseDetails>>? _iapSub;
+
   @override
   void initState() {
     super.initState();
     _batOku(kaydet: true);
     _batTimer = Timer.periodic(const Duration(seconds: 7), (_) => _batOku(kaydet: true));
+    _proDurumYukle();
+    _iapBaslat();
+  }
+
+  Future<void> _proDurumYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final pro = prefs.getBool('is_pro') ?? false;
+    if (mounted) {
+      setState(() => _isPro = pro);
+      if (!pro) _bannerOlustur();
+    }
+  }
+
+  void _bannerOlustur() {
+    _bannerAd = BannerAd(
+      adUnitId: _bannerId,
+      size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (_) {
+          if (mounted) setState(() => _bannerYuklendi = true);
+        },
+        onAdFailedToLoad: (ad, _) => ad.dispose(),
+      ),
+    )..load();
+  }
+
+  Future<void> _iapBaslat() async {
+    final iap = InAppPurchase.instance;
+    final available = await iap.isAvailable();
+    if (!available) return;
+
+    _iapSub = iap.purchaseStream.listen((purchases) async {
+      for (final p in purchases) {
+        if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('is_pro', true);
+          if (mounted) {
+            setState(() {
+              _isPro = true;
+              _bannerAd?.dispose();
+              _bannerAd = null;
+              _bannerYuklendi = false;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Pro aktif edildi! Yüzer pencere açıldı ve reklamlar kaldırıldı.'), backgroundColor: Colors.green),
+            );
+          }
+        }
+        if (p.pendingCompletePurchase) {
+          await iap.completePurchase(p);
+        }
+      }
+    });
+
+    final resp = await iap.queryProductDetails({_proUrunId});
+    if (resp.productDetails.isNotEmpty && mounted) {
+      setState(() => _proUrun = resp.productDetails.first);
+    }
+  }
+
+  Future<void> _proSatinAl() async {
+    if (_proUrun == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google Play mağaza ürünü henüz yüklenemedi. Play Console üzerinden "pro_yuzer_pencere" ürününü oluşturduğunuzdan emin olun.')),
+      );
+      return;
+    }
+    final param = PurchaseParam(productDetails: _proUrun!);
+    await InAppPurchase.instance.buyNonConsumable(purchaseParam: param);
   }
 
   Future<void> _batOku({bool kaydet = false}) async {
@@ -195,6 +280,8 @@ class _AnaSayfaState extends State<AnaSayfa> {
   @override
   void dispose() {
     _batTimer?.cancel();
+    _bannerAd?.dispose();
+    _iapSub?.cancel();
     super.dispose();
   }
 
@@ -206,20 +293,32 @@ class _AnaSayfaState extends State<AnaSayfa> {
         index: _sekme,
         children: [_sicaklikEkrani(), _sarjEkrani(), const SensorMenuEkrani(), const DonanimTestMenusu(), const ElektrikHesapEkrani()],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _sekme,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color(0xFF121822),
-        selectedItemColor: Colors.greenAccent,
-        selectedFontSize: 11,
-        unselectedFontSize: 10,
-        onTap: (i) => setState(() => _sekme = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.thermostat), label: 'Sıcaklık'),
-          BottomNavigationBarItem(icon: Icon(Icons.bolt), label: 'Şarj'),
-          BottomNavigationBarItem(icon: Icon(Icons.sensors), label: 'Sensörler'),
-          BottomNavigationBarItem(icon: Icon(Icons.build_circle), label: 'Testler'),
-          BottomNavigationBarItem(icon: Icon(Icons.calculate), label: 'W/V/A/Ω'),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!_isPro && _bannerYuklendi && _bannerAd != null)
+            Container(
+              color: const Color(0xFF0A0E14),
+              width: _bannerAd!.size.width.toDouble(),
+              height: _bannerAd!.size.height.toDouble(),
+              child: AdWidget(ad: _bannerAd!),
+            ),
+          BottomNavigationBar(
+            currentIndex: _sekme,
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: const Color(0xFF121822),
+            selectedItemColor: Colors.greenAccent,
+            selectedFontSize: 11,
+            unselectedFontSize: 10,
+            onTap: (i) => setState(() => _sekme = i),
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.thermostat), label: 'Sıcaklık'),
+              BottomNavigationBarItem(icon: Icon(Icons.bolt), label: 'Şarj'),
+              BottomNavigationBarItem(icon: Icon(Icons.sensors), label: 'Sensörler'),
+              BottomNavigationBarItem(icon: Icon(Icons.build_circle), label: 'Testler'),
+              BottomNavigationBarItem(icon: Icon(Icons.calculate), label: 'W/V/A/Ω'),
+            ],
+          ),
         ],
       ),
     );
@@ -297,26 +396,53 @@ class _AnaSayfaState extends State<AnaSayfa> {
         const SizedBox(height: 8),
         _kutu('Batarya Sağlığı (Kayıplar Dahil)', dolan >= 2 ? '%${saglik.toStringAsFixed(1)} (${gercekMah.toInt()} / ${fabMah.toInt()} mAh)' : '${_girenMah.toStringAsFixed(1)} mAh birikti (Min %2 şarj edin)', Colors.purpleAccent),
         const Divider(height: 20),
-        const Text('Şeffaf Yüzer Pencere (Overlay) Ayarları', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-        CheckboxListTile(dense: true, title: const Text('Sıcaklık (°C)'), value: _ovTemp, onChanged: (v) => setState(() => _ovTemp = v!)),
-        CheckboxListTile(dense: true, title: const Text('Adaptörden Gelen Güç (Watt)'), value: _ovWatt, onChanged: (v) => setState(() => _ovWatt = v!)),
-        CheckboxListTile(dense: true, title: const Text('Şarj Bitiş Süresi (dk)'), value: _ovEta, onChanged: (v) => setState(() => _ovEta = v!)),
-        CheckboxListTile(dense: true, title: const Text('Kalan Çalışma Süresi (Boşta/Oyunda)'), value: _ovDrain, onChanged: (v) => setState(() => _ovDrain = v!)),
-        CheckboxListTile(dense: true, title: const Text('Anlık Oyun FPS'), value: _ovFps, onChanged: (v) => setState(() => _ovFps = v!)),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(backgroundColor: _ovAktif ? Colors.redAccent : Colors.greenAccent, foregroundColor: Colors.black),
-          onPressed: () async {
-            if (_ovAktif) {
-              await _ch.invokeMethod('stopOverlay');
-              setState(() => _ovAktif = false);
-            } else {
-              final ok = await _ch.invokeMethod('startOverlay', {'temp': _ovTemp, 'watt': _ovWatt, 'fps': _ovFps, 'eta': _ovEta, 'drain': _ovDrain, 'cap': fabMah, 'idle': _bostaMa});
-              if (ok == true) setState(() => _ovAktif = true);
-            }
-          },
-          icon: Icon(_ovAktif ? Icons.close : Icons.picture_in_picture_alt),
-          label: Text(_ovAktif ? 'Yüzer Pencereyi Kapat' : 'Yüzer Pencereyi Başlat'),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Şeffaf Yüzer Pencere (Overlay)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: _isPro ? Colors.green.withOpacity(0.2) : Colors.amber.withOpacity(0.2), borderRadius: BorderRadius.circular(8)),
+              child: Text(_isPro ? 'PRO AKTİF' : 'PRO ÖZELLİK', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _isPro ? Colors.greenAccent : Colors.amberAccent)),
+            ),
+          ],
         ),
+        CheckboxListTile(dense: true, title: const Text('Sıcaklık (°C)'), value: _ovTemp, onChanged: _isPro ? (v) => setState(() => _ovTemp = v!) : null),
+        CheckboxListTile(dense: true, title: const Text('Adaptörden Gelen Güç (Watt)'), value: _ovWatt, onChanged: _isPro ? (v) => setState(() => _ovWatt = v!) : null),
+        CheckboxListTile(dense: true, title: const Text('Şarj Bitiş Süresi (dk)'), value: _ovEta, onChanged: _isPro ? (v) => setState(() => _ovEta = v!) : null),
+        CheckboxListTile(dense: true, title: const Text('Kalan Çalışma Süresi (Boşta/Oyunda)'), value: _ovDrain, onChanged: _isPro ? (v) => setState(() => _ovDrain = v!) : null),
+        CheckboxListTile(dense: true, title: const Text('Anlık Oyun FPS'), value: _ovFps, onChanged: _isPro ? (v) => setState(() => _ovFps = v!) : null),
+        const SizedBox(height: 6),
+        if (_isPro)
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: _ovAktif ? Colors.redAccent : Colors.greenAccent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 12)),
+            onPressed: () async {
+              if (_ovAktif) {
+                await _ch.invokeMethod('stopOverlay');
+                setState(() => _ovAktif = false);
+              } else {
+                final ok = await _ch.invokeMethod('startOverlay', {'temp': _ovTemp, 'watt': _ovWatt, 'fps': _ovFps, 'eta': _ovEta, 'drain': _ovDrain, 'cap': fabMah, 'idle': _bostaMa});
+                if (ok == true) setState(() => _ovAktif = true);
+              }
+            },
+            icon: Icon(_ovAktif ? Icons.close : Icons.picture_in_picture_alt),
+            label: Text(_ovAktif ? 'Yüzer Pencereyi Kapat' : 'Yüzer Pencereyi Başlat', style: const TextStyle(fontWeight: FontWeight.bold)),
+          )
+        else ...[
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.amberAccent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 12)),
+            onPressed: _proSatinAl,
+            icon: const Icon(Icons.lock_open),
+            label: Text(
+              _proUrun != null ? 'Yüzer Pencereyi Aç & Reklamsız (${_proUrun!.price})' : 'Yüzer Pencereyi Aç & Reklamları Kaldır (Pro)',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          TextButton(
+            onPressed: () => InAppPurchase.instance.restorePurchases(),
+            child: const Text('Daha önce satın aldıysanız Geri Yükle', style: TextStyle(fontSize: 12, color: Colors.white60)),
+          ),
+        ],
       ],
     );
   }
@@ -573,7 +699,7 @@ class DonanimTestMenusu extends StatelessWidget {
         _item(context, 'Otomatik Hoparlör Temizleme', '15 Sn Otomatik Frekans Taraması (165-650 Hz)', Icons.volume_up, Colors.cyanAccent, const HoparlorTemizleEkrani()),
         _item(context, 'Tam Ekran Çoklu Dokunmatik', 'Kenardan Kenara Tam Ekran Parmak Testi', Icons.touch_app, Colors.amberAccent, const MultiTouchEkrani()),
         _item(context, 'Ölü Piksel & Ekran Testi', 'Tam Ekran Renk ve Yanık Kontrolü', Icons.monitor, Colors.pinkAccent, const OluPikselEkrani()),
-        _item(context, 'Gizlilik Politikası & Hakkında', 'Google Play Store Çevrimdışı Veri Beyanı', Icons.privacy_tip, Colors.greenAccent, const GizlilikPolitikasiEkrani()),
+        _item(context, 'Gizlilik Politikası & Hakkında', 'Google Play Store Veri & Reklam Beyanı', Icons.privacy_tip, Colors.greenAccent, const GizlilikPolitikasiEkrani()),
       ],
     );
   }
@@ -596,7 +722,7 @@ class GizlilikPolitikasiEkrani extends StatelessWidget {
         children: const [
           Text('Gizlilik Politikası ve İzin Beyanı', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
           SizedBox(height: 12),
-          Text('1. Tamamen Çevrimdışı Çalışma:\nBu uygulama internet erişim iznine sahip değildir. Ölçülen hiçbir batarya, sıcaklık, ses, konum veya sensör verisi cihaz dışına aktarılmaz ve hiçbir sunucuda saklanmaz.\n\n2. Kullanılan İzinlerin Amacı:\n• Mikrofon (RECORD_AUDIO): Yalnızca Desibel Ölçer açıkken anlık ses şiddetini ölçmek için kullanılır; ses kaydı tutulmaz.\n• Konum (ACCESS_FINE_LOCATION): Barometre sensörü bulunmayan cihazlarda çevrimdışı GPS rakım bilgisini okumak için kullanılır.\n• Diğer Uygulamaların Üzerinde Gösterme (SYSTEM_ALERT_WINDOW): İsteğe bağlı yüzer bilgi panelini ekranda gösterebilmek için kullanılır.', style: TextStyle(height: 1.5, color: Colors.white70)),
+          Text('1. Sensör ve Donanım Verileri:\nÖlçülen batarya, sıcaklık, ses, ışık ve rakım verileri yalnızca cihazınızda işlenir, hiçbir sunucuya gönderilmez.\n\n2. Reklamlar ve Satın Almalar:\nUygulama reklam gösterimi için Google AdMob ve Pro sürüm satın alımları için Google Play Faturalandırma hizmetlerini kullanır.\n\n3. İzinlerin Amacı:\n• Mikrofon: Yalnızca Desibel Ölçer açıkken anlık ses ölçümü yapar; kayıt tutmaz.\n• Konum: Barometresi olmayan cihazlarda GPS rakımını okur.\n• Üstte Gösterme: Pro sürümde yüzer pencereyi göstermek için kullanılır.', style: TextStyle(height: 1.5, color: Colors.white70)),
         ],
       ),
     );
