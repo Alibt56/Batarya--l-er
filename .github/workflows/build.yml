@@ -72,11 +72,20 @@ jobs:
           flutter build apk --release
           flutter build appbundle --release
 
-      - name: Play Store Paketlerini Yukle (AAB + APK + Keystore)
+      - name: 1 - Play Store AAB Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: google-play-release-v7
-          path: |
-            build/app/outputs/bundle/release/app-release.aab
-            build/app/outputs/flutter-apk/app-release.apk
-            android/app/release-keystore.jks
+          name: 1-play-store-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: 2 - Test APK Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: 2-test-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: 3 - Imza Anahtari Keystore Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3-imza-anahtari-keystore
+          path: android/app/release-keystore.jks
