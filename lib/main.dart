@@ -6,10 +6,10 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await MobileAds.instance.initialize();
   runApp(const DonanimProApp());
+  MobileAds.instance.initialize().catchError((_) {});
 }
 
 class DonanimProApp extends StatelessWidget {
@@ -168,60 +168,66 @@ class _AnaSayfaState extends State<AnaSayfa> {
   }
 
   Future<void> _proDurumYukle() async {
-    final prefs = await SharedPreferences.getInstance();
-    final pro = prefs.getBool('is_pro') ?? false;
-    if (mounted) {
-      setState(() => _isPro = pro);
-      if (!pro) _bannerOlustur();
-    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pro = prefs.getBool('is_pro') ?? false;
+      if (mounted) {
+        setState(() => _isPro = pro);
+        if (!pro) _bannerOlustur();
+      }
+    } catch (_) {}
   }
 
   void _bannerOlustur() {
-    _bannerAd = BannerAd(
-      adUnitId: _bannerId,
-      size: AdSize.banner,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          if (mounted) setState(() => _bannerYuklendi = true);
-        },
-        onAdFailedToLoad: (ad, _) => ad.dispose(),
-      ),
-    )..load();
+    try {
+      _bannerAd = BannerAd(
+        adUnitId: _bannerId,
+        size: AdSize.banner,
+        request: const AdRequest(),
+        listener: BannerAdListener(
+          onAdLoaded: (_) {
+            if (mounted) setState(() => _bannerYuklendi = true);
+          },
+          onAdFailedToLoad: (ad, _) => ad.dispose(),
+        ),
+      )..load();
+    } catch (_) {}
   }
 
   Future<void> _iapBaslat() async {
-    final iap = InAppPurchase.instance;
-    final available = await iap.isAvailable();
-    if (!available) return;
+    try {
+      final iap = InAppPurchase.instance;
+      final available = await iap.isAvailable();
+      if (!available) return;
 
-    _iapSub = iap.purchaseStream.listen((purchases) async {
-      for (final p in purchases) {
-        if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool('is_pro', true);
-          if (mounted) {
-            setState(() {
-              _isPro = true;
-              _bannerAd?.dispose();
-              _bannerAd = null;
-              _bannerYuklendi = false;
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Pro aktif edildi! Yüzer pencere açıldı ve reklamlar kaldırıldı.'), backgroundColor: Colors.green),
-            );
+      _iapSub = iap.purchaseStream.listen((purchases) async {
+        for (final p in purchases) {
+          if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool('is_pro', true);
+            if (mounted) {
+              setState(() {
+                _isPro = true;
+                _bannerAd?.dispose();
+                _bannerAd = null;
+                _bannerYuklendi = false;
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Pro aktif edildi! Yüzer pencere açıldı ve reklamlar kaldırıldı.'), backgroundColor: Colors.green),
+              );
+            }
+          }
+          if (p.pendingCompletePurchase) {
+            await iap.completePurchase(p);
           }
         }
-        if (p.pendingCompletePurchase) {
-          await iap.completePurchase(p);
-        }
-      }
-    });
+      });
 
-    final resp = await iap.queryProductDetails({_proUrunId});
-    if (resp.productDetails.isNotEmpty && mounted) {
-      setState(() => _proUrun = resp.productDetails.first);
-    }
+      final resp = await iap.queryProductDetails({_proUrunId});
+      if (resp.productDetails.isNotEmpty && mounted) {
+        setState(() => _proUrun = resp.productDetails.first);
+      }
+    } catch (_) {}
   }
 
   Future<void> _proSatinAl() async {
